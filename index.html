@@ -394,7 +394,11 @@ input:focus,select:focus,textarea:focus{box-shadow:0 0 0 3px #aabd6826}
 <div class="member-list-title">СОСТАВ СООБЩЕСТВА</div><div id="memberList"></div>
 <div class="member-list-title">ПРАВА РОЛЕЙ</div><div class="permission-note">Владелец — полный доступ. Администратор — управление каналами и участниками. Модератор — порядок в чате. Участник — общение. В этой демоверсии права применяются локально.</div></div></div><div id="communitySettingsModal" class="modal hidden"><div class="modal-card settings-modal community-settings-modal"><div class="settings-close"><b>НАСТРОЙКИ СООБЩЕСТВА</b><button id="closeCommunitySettings" aria-label="Закрыть">✕</button></div><div class="settings-shell"><nav class="settings-nav"><div class="settings-nav-title">УПРАВЛЕНИЕ</div><button class="active" data-community-settings="general">Обзор</button><button data-community-settings="roles">Роли и права</button><button data-community-settings="channels">Каналы</button><button data-community-settings="members">Участники</button><button data-community-settings="safety">Безопасность</button><button data-community-settings="invites">Приглашения</button><button data-community-settings="notifications">Уведомления</button></nav><div class="settings-content" id="communitySettingsContent"></div></div></div></div><div id="profileModal" class="modal hidden"><div class="modal-card"><div class="modal-head"><b>ПРОФИЛЬ БОЙЦА</b><button id="closeProfile" class="close">✕</button></div>
 <label>Позывной<input id="editName" maxlength="24"></label><label>Статус<select id="editStatus"><option value="online">В сети</option><option value="dnd">Не беспокоить</option><option value="offline">Не в сети</option></select></label><label>О себе<input id="editBio" maxlength="160" placeholder="Краткая информация"></label><label>Буква или символ аватара<input id="editAvatar" maxlength="3" placeholder="Например, R"></label><label>Изображение аватара<input id="editAvatarFile" type="file" accept="image/png,image/jpeg,image/webp"><small id="avatarUploadHint" style="display:block;color:var(--muted);margin-top:6px">Изображение будет уменьшено и сохранено только в этом браузере.</small></label><div id="avatarPreview" class="avatar" style="width:64px;height:64px;margin:8px auto 14px">?</div><button type="button" id="clearAvatarImage" class="secondary-action" style="width:100%;margin-bottom:10px">УБРАТЬ ФОТО АВАТАРА</button><button id="saveProfile" class="primary">СОХРАНИТЬ</button><div class="account-actions"><p>Выход не удаляет аккаунт, друзей, заявки и переписки. После выхода можно войти под другим позывным.</p><button id="logoutAccount" class="logout-button">ВЫЙТИ И СМЕНИТЬ АККАУНТ</button></div></div></div><div id="settingsModal" class="modal hidden"><div class="modal-card settings-modal"><div class="settings-close"><b>НАСТРОЙКИ TACTICALL</b><button id="closeSettings" aria-label="Закрыть">✕</button></div><div class="settings-shell"><nav class="settings-nav"><div class="settings-nav-title">НАСТРОЙКИ ПРИЛОЖЕНИЯ</div><button class="active" data-settings="account">Аккаунт</button><button data-settings="profile">Профиль</button><button data-settings="appearance">Внешний вид</button><button data-settings="notifications">Уведомления</button><button data-settings="privacy">Конфиденциальность</button><button data-settings="text">Текст и медиа</button><button data-settings="voice">Голос и звук</button><button data-settings="accessibility">Специальные возможности</button></nav><div class="settings-content" id="settingsContent"></div></div></div></div><div id="toast" class="toast"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
+const SUPABASE_URL = 'https://sydysaljmxwyxslelgnf.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_M-8TugqYq0fp7DnTUgqmxw_QeWVpeAh';
+const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 const $=id=>document.getElementById(id);
 function readLocalJSON(key,fallback){try{const raw=localStorage.getItem(key);return raw?JSON.parse(raw):fallback}catch(err){console.warn('Повреждённые локальные данные:',key,err);return fallback}}
 const USERS_KEY='tacticall_accounts_v03', SESSION_KEY='tacticall_session_v03', COMMUNITY_KEY='tacticall_communities_v04', COMMUNITY_MESSAGES_KEY='tacticall_community_messages_v01';
@@ -405,12 +409,79 @@ function saveUsers(){localStorage.setItem(USERS_KEY,JSON.stringify(users))}
 function saveCommunities(){localStorage.setItem(COMMUNITY_KEY,JSON.stringify(communities))}
 function refreshLocalData(){try{users=readLocalJSON(USERS_KEY,{});friendsData=readLocalJSON('tacticall_friends_v06',{});dmData=readLocalJSON('tacticall_dms_v06',{});groupChats=readLocalJSON('tacticall_group_dms_v01',[]);communities=readLocalJSON(COMMUNITY_KEY,[]) ;communityMessages=readLocalJSON(COMMUNITY_MESSAGES_KEY,{});migrateCommunities()}catch(e){toast('Не удалось прочитать локальные данные браузера')}}
 function toast(s){$('toast').textContent=s;$('toast').classList.add('show');setTimeout(()=>$('toast').classList.remove('show'),2300)}
-function setMode(m){mode=m;$('loginTab').classList.toggle('active',m==='login');$('registerTab').classList.toggle('active',m==='register');$('emailWrap').classList.toggle('hidden',m!=='register');$('enter').textContent=m==='login'?'ВОЙТИ В СИСТЕМУ':'СОЗДАТЬ АККАУНТ';$('password').autocomplete=m==='login'?'current-password':'new-password'}
+function setMode(m){mode=m;$('loginTab').classList.toggle('active',m==='login');$('registerTab').classList.toggle('active',m==='register');$('emailWrap').classList.remove('hidden');$('enter').textContent=m==='login'?'ВОЙТИ В СИСТЕМУ':'СОЗДАТЬ АККАУНТ';$('password').autocomplete=m==='login'?'current-password':'new-password'}
 $('loginTab').onclick=()=>setMode('login');$('registerTab').onclick=()=>setMode('register');
 function paintAvatar(node,u){node.innerHTML='';if(u.avatarImage){let img=document.createElement('img');img.src=u.avatarImage;img.alt='Аватар '+(u.callsign||'пользователя');img.style.cssText='width:100%;height:100%;object-fit:cover;border-radius:inherit';node.append(img)}else node.textContent=u.avatar||((u.callsign||'?')[0].toUpperCase())}
 function renderUser(){let u=users[user];$('username').textContent=u.callsign;paintAvatar($('avatar'),u);$('username').title=(u.bio||'')+(appSettings?.showActivity===false?'':' · '+({online:'В сети',dnd:'Не беспокоить',offline:'Не в сети'}[u.status||'online']))}
 function openApp(){refreshLocalData();$('login').classList.add('hidden');$('app').classList.remove('hidden');renderUser();loadSettings();renderCommunity()}
-function auth(){let callsign=$('name').value.trim(),pass=$('password').value,email=$('email').value.trim().toLowerCase();if(callsign.length<2){toast('Позывной должен содержать минимум 2 символа');return}if(pass.length<6){toast('Пароль должен содержать минимум 6 символов');return}if(mode==='register'){if(!email||!email.includes('@')){toast('Укажи корректную почту');return}let key=callsign.toLowerCase();if(users[key]){toast('Этот позывной уже занят');return}if(Object.values(users).some(x=>x.email===email)){toast('Эта почта уже зарегистрирована на этом устройстве');return}users[key]={callsign,email,password:pass,status:'online',bio:'',created:new Date().toISOString()};saveUsers();user=key;localStorage.setItem(SESSION_KEY,user);openApp();toast('Локальный аккаунт создан')}else{let key=callsign.toLowerCase(),u=users[key];if(!u||u.password!==pass){toast('Неверный позывной или пароль');return}user=key;u.status='online';saveUsers();localStorage.setItem(SESSION_KEY,user);openApp();toast('Вход выполнен')}}
+async function auth(){
+  const callsign=$('name').value.trim();
+  const pass=$('password').value;
+  const email=$('email').value.trim().toLowerCase();
+
+  if(!email||!email.includes('@')){
+    toast('Укажи корректную электронную почту');
+    return;
+  }
+  if(pass.length<6){
+    toast('Пароль должен содержать минимум 6 символов');
+    return;
+  }
+  if(mode==='register'&&callsign.length<2){
+    toast('Позывной должен содержать минимум 2 символа');
+    return;
+  }
+
+  $('enter').disabled=true;
+
+  try{
+    if(mode==='register'){
+      const {data,error}=await supabaseClient.auth.signUp({
+        email,
+        password:pass,
+        options:{data:{callsign}}
+      });
+      if(error) throw error;
+
+      toast('Регистрация выполнена. Проверь почту и подтверди адрес, затем войди.');
+      return;
+    }
+
+    const {data,error}=await supabaseClient.auth.signInWithPassword({
+      email,
+      password:pass
+    });
+    if(error) throw error;
+
+    const {data:profile,error:profileError}=await supabaseClient
+      .from('profiles')
+      .select('*')
+      .eq('id',data.user.id)
+      .single();
+
+    if(profileError) throw profileError;
+
+    const key=profile.callsign.toLowerCase();
+    users[key]={
+      callsign:profile.callsign,
+      email,
+      status:profile.status||'online',
+      avatar:profile.avatar||'',
+      bio:profile.bio||''
+    };
+
+    user=key;
+    saveUsers();
+    localStorage.setItem(SESSION_KEY,user);
+    openApp();
+    toast('Вход выполнен');
+  }catch(err){
+    console.error('TACTICALL auth error:',err);
+    toast(err.message||'Ошибка авторизации');
+  }finally{
+    $('enter').disabled=false;
+  }
+}
 $('enter').onclick=auth;$('password').addEventListener('keydown',e=>{if(e.key==='Enter')auth()});
 migrateCommunities();
 function migrateCommunities(){
@@ -971,7 +1042,44 @@ $('form').onsubmit=e=>{
 };
 
 // Запуск приложения только после инициализации всех модулей и настроек.
-try { const savedSession=localStorage.getItem(SESSION_KEY); if(savedSession && users[savedSession]) { user=savedSession; openApp(); } else if(savedSession) { localStorage.removeItem(SESSION_KEY); } } catch(err) { console.error('TACTICALL startup error:',err); toast('Ошибка запуска. Проверь локальные данные браузера.'); }
+(async()=>{
+  try{
+    const {data,error}=await supabaseClient.auth.getSession();
+    if(error) throw error;
+
+    const session=data.session;
+
+    if(session){
+      const {data:profile,error:profileError}=await supabaseClient
+        .from('profiles')
+        .select('*')
+        .eq('id',session.user.id)
+        .single();
+
+      if(profileError) throw profileError;
+
+      const key=profile.callsign.toLowerCase();
+
+      users[key]={
+        callsign:profile.callsign,
+        email:session.user.email,
+        status:profile.status||'online',
+        avatar:profile.avatar||'',
+        bio:profile.bio||''
+      };
+
+      user=key;
+      saveUsers();
+      localStorage.setItem(SESSION_KEY,user);
+      openApp();
+    }else{
+      localStorage.removeItem(SESSION_KEY);
+    }
+  }catch(err){
+    console.error('TACTICALL startup error:',err);
+    toast('Ошибка восстановления входа: '+err.message);
+  }
+})();
 
 /* Motion is CSS-driven so animations never interfere with application state. */
 
